@@ -1,210 +1,83 @@
-"use client";
 import Link from "next/link";
-import {
-  formatCourseCategory,
-  formatPriceVnd,
-  getCourseRating,
-  getCourseVisualTheme,
-} from "@/lib/course-marketplace";
-import type { ICategory } from "@/typing/category";
 import { ICourse } from "@/typing/Courses";
 
-type CourseCardCourse = {
-  id?: number | string;
-  _id?: string;
-  title?: string;
-  slug?: string;
-  description?: string;
-  shortDescription?: string;
-  thumbnail_url?: string;
-  thumbnailUrl?: string;
-  price?: number;
-  original_price?: number;
-  authorName?: string;
-  category?: string | ICategory;
-  status?: string;
-  lessons?: Array<{ order?: number; title?: string }>;
+type CourseCardProps = {
+  course: ICourse;
+  /** "wide" dùng khi học viên chỉ có một khoá học. */
+  variant?: "default" | "wide";
 };
 
-export function CourseCard({
-  course,
-  href,
-  studentState,
-}: {
-  course: ICourse;
-  href?: string;
-  mode?: string;
-  studentState?: {
-    canLearn?: boolean;
-    progress?: number;
-    ctaLabel?: string;
-  };
-}) {
-  const resolvedCourseId =
-    course.id || (typeof course.id !== "undefined" ? String(course.id) : "");
-  const safeTitle = course.title?.trim() || "Khóa học BrainCourse";
-  const displayAuthorName = course.user?.name?.trim() || "Cô Mai UI UX";
-  const thumbnailUrl = course.thumbnail_url?.trim() || "";
-  const theme = getCourseVisualTheme(`${safeTitle}${resolvedCourseId}`);
-  const rating = getCourseRating();
-  const primaryPrice = course.price;
-  const originalPrice = course.original_price;
+export function CourseCard({ course, variant = "default" }: CourseCardProps) {
+  const title = course.title?.trim() || "Khoá học";
+  const description = course.description?.trim();
+  const thumbnailUrl = course.thumbnail_url?.trim();
   const lessonCount = course.total_lessons || 0;
-  const isFreeCourse = !primaryPrice || Number(primaryPrice) <= 0;
-  const badgeLabel = getDisplayBadge(isFreeCourse);
-  const categoryName =
-    typeof course.category === "string"
-      ? course.category
-      : course.category?.name;
-  const categoryLabel = getCategoryBadgeLabel(categoryName);
-  const studentCtaLabel = studentState?.ctaLabel || "Học ngay";
-  const studentHref =
-    href ||
-    (resolvedCourseId ? `/student/courses/${resolvedCourseId}` : "/student/courses");
+  const isWide = variant === "wide";
 
-    return (
-      <Link href={studentHref} className="group block h-full rounded-[22px]">
-        <article className="flex h-full flex-col overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_18px_44px_-32px_rgba(15,23,42,0.18)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_34px_70px_-34px_rgba(29,78,216,0.22)]">
-          <CardMedia
-            thumbnailUrl={thumbnailUrl}
-            safeTitle={safeTitle}
-            categoryLabel={categoryLabel}
-            badgeLabel={badgeLabel}
-            theme={theme}
-          />
-          <StudentCardBody
-            title={safeTitle}
-            authorName={displayAuthorName}
-            rating={rating.rating}
-            lessonCount={lessonCount}
-            primaryPrice={primaryPrice}
-            originalPrice={originalPrice}
-            isFreeCourse={isFreeCourse}
-            ctaLabel={studentCtaLabel}
-          />
-        </article>
-      </Link>
-    );
-}
-
-function CardMedia({
-  thumbnailUrl,
-  safeTitle,
-  categoryLabel,
-  badgeLabel,
-  theme,
-}: {
-  thumbnailUrl: string;
-  safeTitle: string;
-  categoryLabel: string;
-  badgeLabel: string;
-  theme: ReturnType<typeof getCourseVisualTheme>;
-}) {
   return (
-    <div className="relative aspect-video overflow-hidden rounded-t-[22px] bg-slate-100">
-      {thumbnailUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={thumbnailUrl}
-          alt={safeTitle}
-          className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
-        />
-      ) : (
-        <div
-          className={`relative h-full w-full overflow-hidden ${theme.panelClassName}`}
+    <Link
+      href={`/student/courses/${course.id}`}
+      className={`group flex h-full flex-col rounded-[20px] border border-line bg-white p-2.5 transition hover:border-brand/40 hover:shadow-[0_24px_48px_-28px_rgba(23,21,29,0.28)] ${
+        isWide ? "lg:flex-row lg:items-center lg:gap-12 lg:rounded-3xl lg:p-3 lg:pr-12" : ""
+      }`}
+    >
+      <div
+        className={`relative aspect-video shrink-0 overflow-hidden rounded-[14px] bg-lavender ${
+          isWide ? "lg:w-[52%]" : ""
+        }`}
+      >
+        {thumbnailUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={thumbnailUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center px-6 text-center font-display text-2xl font-extrabold tracking-[-0.03em] text-brand">
+            {title}
+          </div>
+        )}
+      </div>
+
+      <div
+        className={`flex flex-1 flex-col px-3.5 pb-2.5 pt-5 ${isWide ? "lg:px-0 lg:py-6" : ""}`}
+      >
+        <h2
+          className={`font-display font-extrabold tracking-[-0.03em] text-ink ${
+            isWide ? "text-[26px] leading-tight lg:text-[40px]" : "text-[22px] leading-snug"
+          }`}
         >
-          <div
-            className={`absolute -left-10 top-4 h-28 w-28 rounded-full blur-3xl ${theme.glowClassName}`}
-          />
-          <div
-            className={`absolute right-0 top-0 h-28 w-28 rounded-full blur-3xl ${theme.glowClassName}`}
-          />
-        </div>
-      )}
-
-      {/* <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:p-4">
-        <span className="rounded-full border border-white/65 bg-white/92 px-3 py-1 text-[0.72rem] font-semibold text-slate-700 shadow-sm backdrop-blur">
-          {categoryLabel}
-        </span>
-        {badgeLabel ? (
-          <span className={getBadgeClassName(badgeLabel)}>{badgeLabel}</span>
-        ) : null}
-      </div> */}
-    </div>
-  );
-}
-
-function StudentCardBody({
-  title,
-  authorName,
-  rating,
-  lessonCount,
-  primaryPrice,
-  originalPrice,
-  isFreeCourse,
-  ctaLabel,
-}: {
-  title: string;
-  authorName: string;
-  rating: string;
-  lessonCount: number;
-  primaryPrice?: number;
-  originalPrice?: number;
-  isFreeCourse: boolean;
-  ctaLabel: string;
-}) {
-  return (
-    <div className="flex flex-1 flex-col p-6">
-      <div className="min-w-0">
-        <h3 className="line-clamp-2 text-[1.16rem] font-semibold leading-7 tracking-[-0.025em] text-slate-950 sm:text-[1.22rem]">
           {title}
-        </h3>
-      </div>
+        </h2>
+        {description ? (
+          <p
+            className={`mt-2 text-body ${
+              isWide
+                ? "line-clamp-4 text-[15px] leading-7 lg:mt-4 lg:text-base lg:leading-7"
+                : "line-clamp-2 text-sm leading-6"
+            }`}
+          >
+            {description}
+          </p>
+        ) : null}
 
-      <div className="mt-2 flex items-center gap-2 text-[0.92rem] text-slate-500">
-        <span className="font-medium text-amber-600">★ {rating}</span>
-        <span className="text-slate-300">•</span>
-        <span>{lessonCount} bài học</span>
+        <div
+          className={`flex items-center justify-between gap-4 ${
+            isWide
+              ? "mt-6 lg:mt-8 lg:flex-row-reverse lg:justify-end lg:gap-6"
+              : "mt-auto pt-6"
+          }`}
+        >
+          <span className="text-sm font-medium text-body">
+            {lessonCount} bài học
+          </span>
+          <span className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-white transition group-hover:bg-brand">
+            Vào học
+            <span aria-hidden="true">→</span>
+          </span>
+        </div>
       </div>
-
-      <div className="mt-4 flex items-end justify-between gap-4 border-t border-slate-100 pt-4">
-        <span className="inline-flex items-center justify-center rounded-full border border-blue-200 bg-blue-50 px-3.5 py-2 text-[0.82rem] font-medium text-blue-700 transition group-hover:border-blue-300 group-hover:bg-blue-100">
-          {ctaLabel}
-        </span>
-      </div>
-    </div>
+    </Link>
   );
-}
-
-function getDisplayBadge(isFreeCourse: boolean) {
-  if (isFreeCourse) {
-    return "Miễn phí";
-  }
-
-  return "";
-}
-
-function getCategoryBadgeLabel(category?: string) {
-  switch (category) {
-    case "AI":
-      return "AI Product Manager";
-    case "Development":
-      return "Product Manager";
-    case "Business":
-      return "Business Analyst";
-    case "Design":
-      return "UIUX";
-    case "Data":
-      return "AI Tools";
-    default:
-      return formatCourseCategory(category);
-  }
-}
-
-function getBadgeClassName(label: string) {
-  if (label === "Miễn phí") {
-    return "rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(16,185,129,0.9)]";
-  }
-
-  return "rounded-full bg-white/94 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm ring-1 ring-slate-900/5 backdrop-blur";
 }
