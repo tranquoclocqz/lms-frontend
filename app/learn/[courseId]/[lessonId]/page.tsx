@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import type { SVGProps } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StudentShell } from "@/components/StudentShell";
-import { useGetLessonsQuery } from "@/lib/redux/coursesApi";
+import Loading from "@/components/Loading";
+import { splitSectionTitle } from "@/lib/section-title";
+import { useGetCourseByIdQuery, useGetLessonsQuery } from "@/lib/redux/coursesApi";
 import type { StudentCourse } from "@/typing";
 import { HlsLessonVideo } from "./HlsLessonVideo";
 import { getDurationString } from "@/lib/course-marketplace";
@@ -31,8 +33,12 @@ export default function LearningPage({
     data: lessonsResponse,
     isLoading: isLessonsLoading,
     isError: isLessonsError,
-    refetch: refetchLessons,
   } = useGetLessonsQuery(courseId, { skip: !courseId });
+  const { data: courseInfo } = useGetCourseByIdQuery(courseId, {
+    skip: !courseId,
+  });
+  const videoFrameRef = useRef<HTMLDivElement>(null);
+  const [videoRatio, setVideoRatio] = useState(16 / 9);
 
   useEffect(() => {
     let mounted = true;
@@ -207,38 +213,42 @@ export default function LearningPage({
     return "";
   }, [activeLesson, course, error, isLessonsError, isLessonsLoading, lessonIndex, loading]);
 
+  const isReady = !loading && !isLessonsLoading && isAccessReady && !derivedError;
+  const activeLessonId = activeLesson?.id;
+
+  // Khung video lấy đúng tỉ lệ của bài quay để không bị viền đen hai bên.
+  useEffect(() => {
+    const frame = videoFrameRef.current;
+
+    if (!isReady || !frame) {
+      return;
+    }
+
+    function syncRatio(event: Event) {
+      const video = event.target;
+
+      if (
+        video instanceof HTMLVideoElement &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0
+      ) {
+        const ratio = video.videoWidth / video.videoHeight;
+        setVideoRatio(Math.min(2, Math.max(4 / 3, ratio)));
+      }
+    }
+
+    frame.addEventListener("loadedmetadata", syncRatio, true);
+    return () => frame.removeEventListener("loadedmetadata", syncRatio, true);
+  }, [isReady, activeLessonId]);
+
+  const backHref = courseId ? `/student/courses/${courseId}` : "/";
+  const courseTitle = courseInfo?.title || "";
+
   if (loading || isLessonsLoading || !isAccessReady) {
     return (
-      <StudentShell
-        title={course?.title || "Bài học"}
-        description="Đang chuẩn bị không gian học tập của bạn."
-        activeHref="/student/courses"
-        hideHero
-        hideSidebar
-        contentWidth="wide"
-      >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <main className="space-y-6">
-            <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
-            <div className="h-10 w-2/3 animate-pulse rounded bg-slate-200" />
-            <div className="aspect-video animate-pulse rounded-[28px] bg-slate-200" />
-            <div className="rounded-[28px] bg-white p-6">
-              <div className="h-8 w-40 animate-pulse rounded bg-slate-200" />
-              <div className="mt-4 h-4 w-full animate-pulse rounded bg-slate-100" />
-              <div className="mt-2 h-4 w-5/6 animate-pulse rounded bg-slate-100" />
-            </div>
-          </main>
-          <aside className="rounded-[28px] bg-white p-6">
-            <div className="h-8 w-40 animate-pulse rounded bg-slate-200" />
-            <div className="mt-6 space-y-3">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-20 animate-pulse rounded-[24px] bg-slate-100"
-                />
-              ))}
-            </div>
-          </aside>
+      <StudentShell learning={{ backHref, courseTitle }} fullBleed>
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Loading />
         </div>
       </StudentShell>
     );
@@ -246,220 +256,239 @@ export default function LearningPage({
 
   if (derivedError) {
     return (
-      <StudentShell
-        title={course?.title || "Bài học"}
-        description="Không thể mở nội dung học tập lúc này."
-        activeHref="/student/courses"
-        hideHero
-        hideSidebar
-      >
-        <Forbidden />
+      <StudentShell learning={{ backHref, courseTitle }}>
+        <Forbidden title="Chưa mở được bài học này">{derivedError}</Forbidden>
       </StudentShell>
     );
   }
 
+  const activeSection = lessonSections.find((section) =>
+    section.items.some((lesson) => lesson.id === activeLesson?.id),
+  );
+  const previousLesson = lessons[lessonIndex - 1];
+  const nextLesson = lessons[lessonIndex + 1];
+
   return (
     <StudentShell
-      title={course?.title || "Bài học"}
-      description="Tiếp tục bài học và theo dõi tiến trình của bạn."
-      activeHref="/student/courses"
-      hideHero
-      hideSidebar
-      contentWidth="wide"
+      fullBleed
+      learning={{
+        backHref,
+        courseTitle,
+        meta: `Bài ${lessonIndex + 1} / ${lessons.length}`,
+      }}
     >
-      <div className="text-slate-950">
-        <div
-          className={`grid min-h-screen grid-cols-1 gap-6 ${sidebarExpanded
-              ? "lg:grid-cols-[minmax(0,1fr)_360px]"
-              : "lg:grid-cols-[minmax(0,1fr)_92px]"
-            }`}
-        >
-          <main className="min-w-0">
-            <div className="rounded-[32px] border border-slate-200 bg-white p-5 shadow-[0_22px_60px_-42px_rgba(15,23,42,0.2)] sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="mt-2 text-2xl font-bold leading-tight sm:text-3xl">
-                    {activeLesson?.title}
-                  </h1>
-                  <p className="mt-2 text-sm text-slate-500">{course?.title}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-[0_22px_60px_-42px_rgba(15,23,42,0.2)]">
-              <div className="aspect-video bg-black">
-                {canWatchActiveLesson && activeLesson?.videoUrl ? (
-                  <HlsLessonVideo
-                    key={activeLesson.id ?? activeLesson.videoUrl}
-                    src={activeLesson.videoUrl}
-                    lessonId={activeLesson.id}
-                    watermark="@id:1"
-                  />
-                ) : canWatchActiveLesson ? (
-                  <div className="flex h-full items-center justify-center text-center text-sm text-slate-300">
-                    Bài học này chưa có video.
-                  </div>
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(circle_at_top,rgba(79,70,229,0.22),transparent_38%),linear-gradient(180deg,#0f172a_0%,#111827_100%)] px-6 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800 text-blue-300">
-                      <LockClosedIcon className="h-6 w-6" />
-                    </div>
-                    <h2 className="mt-5 text-xl font-semibold text-white">
-                      Bài học này đang bị khóa
-                    </h2>
-                    <p className="mt-3 max-w-md text-sm leading-6 text-slate-300">
-                      Bài học này cần mua khóa học hoặc kích hoạt mã để xem.
-                    </p>
-                    <Link
-                      href={`/student/courses/${courseId}`}
-                      className="mt-6 inline-flex items-center rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-                    >
-
-                      Quay lại trang chi tiết khóa học
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-          </main>
-
-          <aside className="rounded-[28px] border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-5">
-              {sidebarExpanded ? (
-                <div className="min-w-0">
-                  <h2 className="truncate text-lg font-semibold text-slate-950">
-                    Nội dung khóa học
-                  </h2>
-                  <div className="mt-1 truncate text-sm text-slate-500">
-                    {course?.title}
-                  </div>
+      <div
+        className={`grid grid-cols-1 ${
+          sidebarExpanded
+            ? "lg:grid-cols-[minmax(0,1fr)_360px]"
+            : "lg:grid-cols-[minmax(0,1fr)_64px]"
+        }`}
+      >
+        <div className="min-w-0 px-0 pb-12 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+          <div
+            className="mx-auto"
+            style={{ maxWidth: `max(560px, calc((100vh - 210px) * ${videoRatio}))` }}
+          >
+            <div
+              ref={videoFrameRef}
+              className="overflow-hidden bg-black sm:rounded-2xl [&_.media-skin]:rounded-none!"
+              style={{ aspectRatio: videoRatio }}
+            >
+              {canWatchActiveLesson && activeLesson?.videoUrl ? (
+                <HlsLessonVideo
+                  key={activeLesson.id ?? activeLesson.videoUrl}
+                  src={activeLesson.videoUrl}
+                  lessonId={activeLesson.id}
+                  watermark="@id:1"
+                />
+              ) : canWatchActiveLesson ? (
+                <div className="flex h-full items-center justify-center text-center text-sm text-white/70">
+                  Bài học này chưa có video.
                 </div>
               ) : (
-                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 lg:w-full lg:text-center">
-                  DS
+                <div className="flex h-full flex-col items-center justify-center bg-ink px-6 text-center">
+                  <LockClosedIcon className="h-7 w-7 text-white/80" />
+                  <h2 className="mt-4 text-xl font-semibold text-white">
+                    Bài học này đang bị khoá
+                  </h2>
+                  <p className="mt-2 max-w-md text-sm leading-6 text-white/70">
+                    Bài học này cần đăng ký khoá học để xem.
+                  </p>
+                  <Link
+                    href={backHref}
+                    className="mt-6 inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-ink transition hover:bg-brand-soft"
+                  >
+                    Quay lại trang khoá học
+                  </Link>
                 </div>
               )}
-
-              <button
-                type="button"
-                onClick={() => setSidebarExpanded((previous) => !previous)}
-                className="ml-3 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
-                aria-label={sidebarExpanded ? "Thu gọn danh sách bài học" : "Mở rộng danh sách bài học"}
-              >
-                <ChevronRightIcon
-                  className={`h-4 w-4 ${sidebarExpanded ? "rotate-180" : ""}`}
-                />
-              </button>
             </div>
 
-            {sidebarExpanded ? (
-              <div className="h-[calc(100vh-220px)] overflow-y-auto px-3 py-3 sm:px-4">
-                <div className="space-y-3">
-                  {lessonSections.map((section, sectionIndex) => {
-                    const isSectionExpanded =
-                      sectionExpandedOverrides[section.id] ?? sectionIndex < 2;
-                    const sectionLessonsId = `learning-section-${section.id}`;
-
-                    return (
-                      <section
-                        key={section.id}
-                        className="overflow-hidden rounded-[20px] border border-slate-200"
-                      >
-                        <button
-                          type="button"
-                          aria-expanded={isSectionExpanded}
-                          aria-controls={sectionLessonsId}
-                          onClick={() =>
-                            setSectionExpandedOverrides((current) => ({
-                              ...current,
-                              [section.id]: !isSectionExpanded,
-                            }))
-                          }
-                          className="flex w-full items-center justify-between gap-3 bg-slate-50 px-4 py-3 text-left transition hover:bg-slate-100"
-                        >
-                          <span className="text-sm font-semibold text-slate-900">
-                            {section.title}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
-                            {section.items.length} bài học
-                            <ChevronRightIcon
-                              className={`h-4 w-4 transition-transform ${isSectionExpanded ? "rotate-90" : ""}`}
-                            />
-                          </span>
-                        </button>
-                        {isSectionExpanded && (
-                          <div id={sectionLessonsId} className="space-y-2 p-2">
-                            {section.items.map((lesson) => {
-                              const index = lessons.indexOf(lesson);
-                              const isActive = index === lessonIndex;
-                              const canWatchLesson =
-                                teacherMode ||
-                                hasCourseAccess ||
-                                Boolean(lesson.isFreePreview);
-
-                              return (
-                                <Link
-                                  key={`${lesson.title}-${lesson.id}`}
-                                  href={`/learn/${course?._id}/${lesson.id ?? index}`}
-                                  className={`block rounded-[18px] border px-3 py-3 transition ${isActive
-                                      ? "border-blue-200 bg-[linear-gradient(135deg,#eff6ff_0%,#eef2ff_100%)] text-blue-700 shadow-[0_18px_40px_-30px_rgba(37,99,235,0.45)]"
-                                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                                    }`}
-                                >
-                                  <div className="flex items-start gap-3">
-                                    <div
-                                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-xs font-semibold ${isActive
-                                          ? "bg-white text-blue-700"
-                                          : "bg-slate-100 text-slate-600"
-                                        }`}
-                                    >
-                                      {index + 1}
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-2">
-                                        <p
-                                          className={`truncate text-sm font-medium ${isActive ? "text-blue-700" : "text-slate-900"
-                                            }`}
-                                          title={lesson.title}
-                                        >
-                                          {lesson.title}
-                                        </p>
-                                        {!canWatchLesson ? (
-                                          <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-700">
-                                            Khóa
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                      <p
-                                        className={`mt-1 truncate text-xs ${isActive ? "text-blue-600" : "text-slate-500"
-                                          }`}
-                                        title={lesson.description || "Chưa có mô tả cho bài học này."}
-                                      >
-                                        {canWatchLesson
-                                          ? lesson.description || "Chưa có mô tả cho bài học này."
-                                          : "Cần mua hoặc kích hoạt để xem"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
+            <div className="px-4 pt-6 sm:px-0">
+              <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between md:gap-10">
+                <div className="min-w-0">
+                  {activeSection ? (
+                    <p className="text-sm font-semibold text-brand">
+                      {activeSection.title}
+                    </p>
+                  ) : null}
+                  <h1 className="mt-1.5 text-pretty font-display text-2xl font-extrabold leading-tight tracking-[-0.03em] text-ink sm:text-[30px]">
+                    {activeLesson?.title}
+                  </h1>
                 </div>
+                <nav aria-label="Chuyển bài" className="flex shrink-0 gap-2.5">
+                  {previousLesson ? (
+                    <Link
+                      href={`/learn/${courseId}/${previousLesson.id}`}
+                      title={previousLesson.title}
+                      className="inline-flex h-11 items-center rounded-full border border-line bg-white px-5 text-[15px] font-semibold text-ink transition hover:border-ink"
+                    >
+                      Bài trước
+                    </Link>
+                  ) : null}
+                  {nextLesson ? (
+                    <Link
+                      href={`/learn/${courseId}/${nextLesson.id}`}
+                      title={nextLesson.title}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-white transition hover:bg-brand"
+                    >
+                      Bài tiếp <span aria-hidden="true">→</span>
+                    </Link>
+                  ) : null}
+                </nav>
               </div>
-            ) : (
-              <div className="flex h-[calc(100vh-100px)] items-start justify-center px-3 py-4">
-                <div className="text-xs font-medium tracking-[0.18em] text-slate-400 [writing-mode:vertical-rl] [text-orientation:mixed]">
-                  {lessons.length} bài học
-                </div>
-              </div>
-            )}
-          </aside>
+              {activeLesson?.description ? (
+                <p className="mt-4 max-w-[70ch] whitespace-pre-line text-base leading-7 text-body">
+                  {activeLesson.description}
+                </p>
+              ) : null}
+            </div>
+          </div>
         </div>
+
+        <aside className="border-t border-line bg-white lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <div
+            className={`flex items-center justify-between gap-3 px-5 py-4 lg:sticky lg:top-0 lg:z-10 lg:bg-white ${
+              sidebarExpanded ? "" : "lg:justify-center lg:px-0"
+            }`}
+          >
+            <div className={sidebarExpanded ? "" : "lg:hidden"}>
+              <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
+                Nội dung khoá học
+              </h2>
+              <p className="mt-0.5 text-sm text-body">
+                {lessonSections.length} module, {lessons.length} bài học
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarExpanded((previous) => !previous)}
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-lavender text-ink transition hover:bg-brand-soft"
+              aria-expanded={sidebarExpanded}
+              aria-label={
+                sidebarExpanded
+                  ? "Thu gọn danh sách bài học"
+                  : "Mở rộng danh sách bài học"
+              }
+            >
+              <ChevronRightIcon
+                className={`h-4 w-4 transition-transform ${
+                  sidebarExpanded ? "-rotate-90 lg:rotate-0" : "rotate-90 lg:rotate-180"
+                }`}
+              />
+            </button>
+          </div>
+
+          {sidebarExpanded ? (
+            <div className="px-3 pb-8">
+              {lessonSections.map((section) => {
+                const isSectionExpanded =
+                  sectionExpandedOverrides[section.id] ??
+                  section.id === activeSection?.id;
+                const sectionLessonsId = `learning-section-${section.id}`;
+                const { label, name } = splitSectionTitle(section.title);
+
+                return (
+                  <section key={section.id} className="mb-1">
+                    <button
+                      type="button"
+                      aria-expanded={isSectionExpanded}
+                      aria-controls={sectionLessonsId}
+                      onClick={() =>
+                        setSectionExpandedOverrides((current) => ({
+                          ...current,
+                          [section.id]: !isSectionExpanded,
+                        }))
+                      }
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-lavender/70 focus-visible:-outline-offset-2"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium text-body">
+                          {label ? `${label}, ` : ""}
+                          {section.items.length} bài
+                        </span>
+                        <span className="mt-0.5 block text-[15px] font-semibold leading-5 text-ink">
+                          {name}
+                        </span>
+                      </span>
+                      <ChevronRightIcon
+                        className={`h-4 w-4 shrink-0 text-body transition-transform ${
+                          isSectionExpanded ? "-rotate-90" : "rotate-90"
+                        }`}
+                      />
+                    </button>
+                    {isSectionExpanded ? (
+                      <ol id={sectionLessonsId} className="pb-2">
+                        {section.items.map((lesson) => {
+                          const index = lessons.indexOf(lesson);
+                          const isActive = index === lessonIndex;
+                          const canWatchLesson =
+                            teacherMode ||
+                            hasCourseAccess ||
+                            Boolean(lesson.isFreePreview);
+
+                          return (
+                            <li key={lesson.id}>
+                              <Link
+                                href={`/learn/${course?._id}/${lesson.id ?? index}`}
+                                aria-current={isActive ? "page" : undefined}
+                                className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition focus-visible:-outline-offset-2 ${
+                                  isActive ? "bg-lavender" : "hover:bg-lavender/70"
+                                }`}
+                              >
+                                <span
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
+                                    isActive
+                                      ? "bg-brand text-white"
+                                      : "bg-lavender text-body"
+                                  }`}
+                                >
+                                  {index + 1}
+                                </span>
+                                <span
+                                  className={`min-w-0 flex-1 pt-0.5 text-sm leading-5 ${
+                                    isActive
+                                      ? "font-semibold text-brand-dark"
+                                      : "text-ink"
+                                  }`}
+                                >
+                                  {lesson.title}
+                                </span>
+                                {!canWatchLesson ? (
+                                  <LockClosedIcon className="mt-1 h-4 w-4 shrink-0 text-muted" />
+                                ) : null}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+          ) : null}
+        </aside>
       </div>
     </StudentShell>
   );

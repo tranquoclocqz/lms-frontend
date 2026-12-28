@@ -1,7 +1,6 @@
 "use client";
 
 import { StudentCourseCatalog } from "@/components/StudentCourseCatalog";
-import { PageDataProvider } from "@/lib/contexts/PageDataContext";
 import { useGetCoursesQuery } from "@/lib/redux/coursesApi";
 
 function getCoursesErrorMessage(error: unknown) {
@@ -21,19 +20,13 @@ function getCoursesErrorMessage(error: unknown) {
 }
 
 export function HomePageClient() {
-  const { data: initialCourses = [], error, isLoading } = useGetCoursesQuery();
-  const props = { initialCourses, lastedCourses: [] };
+  const { data: courses = [], error, isLoading } = useGetCoursesQuery();
 
   return (
-    <PageDataProvider data={props}>
-      <StudentCourseCatalog
-        initialError={error ? getCoursesErrorMessage(error) : null}
-        isRefreshing={isLoading}
-        layoutVariant="discover"
-        pageTitle="Khám phá BrainCourse"
-        pageDescription="Một không gian học tập hiện đại để tìm khóa học nổi bật, khóa học mới và bắt đầu học nhanh hơn."
-        activeHref="/"
-      />
-    </PageDataProvider>
+    <StudentCourseCatalog
+      courses={courses}
+      error={error ? getCoursesErrorMessage(error) : null}
+      isLoading={isLoading}
+    />
   );
 }

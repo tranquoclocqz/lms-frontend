@@ -6,6 +6,7 @@ import {
   useLoginWithGoogleMutation,
   type GoogleLoginPayload,
 } from "@/lib/redux/authApi";
+import { ProductUpLogo } from "@/components/ProductUpLogo";
 import { persistAuthSession } from "@/lib/auth/session";
 
 type GoogleCredentialResponse = {
@@ -141,14 +142,12 @@ export function GoogleLoginPage() {
       setErrorMessage(
         "Thiếu cấu hình NEXT_PUBLIC_OAUTH_GOOGLE_CLIENT_ID.",
       );
-      console.log("4");
       return;
     }
     const googleButton =
       googleButtonContainer.current?.querySelector<HTMLElement>(
         '[role="button"]',
       );
-      console.log("1");
 
     if (!googleButton) {
       setErrorMessage("Google OAuth chưa sẵn sàng. Vui lòng thử lại.");
@@ -168,24 +167,39 @@ export function GoogleLoginPage() {
           setErrorMessage("Không thể tải dịch vụ đăng nhập Google.")
         }
       />
-      <main className="flex flex-1 items-center justify-center bg-slate-50 px-4 py-16">
-        <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-          <div className="mb-8 text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">
-              BrainCourse
+      <main className="grid min-h-screen flex-1 bg-white lg:grid-cols-[55fr_45fr]">
+        <section className="flex flex-col bg-lavender px-6 py-6 sm:px-10 lg:px-20 lg:py-14">
+          <ProductUpLogo />
+          <div className="my-auto py-10 lg:py-16">
+            <p
+              lang="en"
+              className="font-display text-[34px] font-extrabold leading-[1.12] tracking-[-0.045em] text-ink sm:text-5xl xl:text-[60px]"
+            >
+              Think Beyond Design.
+              <br />
+              Build Better Products.
             </p>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-950">
-              Đăng nhập
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Tiếp tục học tập với tài khoản Google của bạn.
+            <p className="mt-5 max-w-lg text-base leading-7 text-body sm:text-lg sm:leading-8">
+              Học Figma, tư duy UI/UX và quy trình Product Design theo cách sản
+              phẩm thật được làm ra.
             </p>
           </div>
+        </section>
+
+        <section className="flex items-start justify-center px-6 py-12 sm:px-10 lg:items-center">
+          <div className="w-full max-w-[400px]">
+            <h1 className="font-display text-[30px] font-extrabold tracking-[-0.035em] text-ink">
+              Chào mừng bạn quay lại
+            </h1>
+            <p className="mb-8 mt-3 text-[15px] leading-7 text-body">
+              Đăng nhập bằng tài khoản Google bạn đã dùng khi đăng ký khoá học.
+            </p>
 
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isLoading}
+            className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-line bg-white px-5 text-[15px] font-semibold text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg
               aria-hidden="true"
@@ -209,7 +223,7 @@ export function GoogleLoginPage() {
                 d="M12 4.36c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0a11 11 0 0 0-9.85 6.05l3.69 2.84C6.71 6.29 9.14 4.36 12 4.36Z"
               />
             </svg>
-            {isLoading ? "Đang đăng nhập..." : "Đăng nhập Google"}
+            {isLoading ? "Đang đăng nhập..." : "Tiếp tục với Google"}
           </button>
 
           <div
@@ -226,6 +240,7 @@ export function GoogleLoginPage() {
               {errorMessage}
             </p>
           ) : null}
+          </div>
         </section>
       </main>
     </>
